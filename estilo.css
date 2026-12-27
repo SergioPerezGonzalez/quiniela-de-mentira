@@ -73,3 +73,4 @@ dialog form{display:grid;gap:16px}dialog::backdrop{background:#0008}
 .junta{flex-wrap:nowrap}.junta button{padding:5px 10px}
 @media (max-width:760px){.cabecera{justify-content:space-between}nav{order:3;flex:1 0 100%;margin:0 -8px}nav a{padding:6px 8px}}
 .pie{max-width:1180px;margin:0 auto;padding:0 24px 28px;color:var(--suave);font-size:13px}
+.acceso{width:min(420px,100%);margin:24px auto 0}.acceso label{display:grid;gap:4px}.acceso a,main a{color:var(--marca)}

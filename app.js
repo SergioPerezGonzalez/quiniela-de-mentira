@@ -1,6 +1,10 @@
 // En GitHub Pages no hay servidor: local.js hace sus veces en el navegador.
 const WEB = location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).has('web');
-const servidor = WEB && (await import('./local.js')).crear(localStorage);
+const servidor = WEB && (await import('./local.js')).crear(localStorage, async () => {
+  const r = await fetch('datos.json', { cache: 'no-cache' }).catch(() => null);
+  if (!r?.ok) throw new Error('No se han podido cargar las jornadas. Prueba a recargar la página.');
+  return r.json();
+});
 
 const $ = s => document.querySelector(s);
 const vista = $('#vista');
@@ -57,8 +61,8 @@ function pintarAviso() {
 const intentar = f => async (...a) => { try { avisar(''); await f(...a); } catch (e) { avisar(e.message); } };
 
 function pintarSaldo() {
-  $('#saldo').replaceChildren(h('span', {}, 'Saldo '), h('strong', {}, cent(estado.resumen.saldo)),
-    h('button', { onclick: () => $('#ingreso').showModal() }, 'Añadir'));
+  $('#saldo').replaceChildren(...[h('span', {}, usuario ? `${usuario} ` : 'Saldo '), h('strong', {}, cent(estado.resumen.saldo)),
+    h('button', { onclick: () => $('#ingreso').showModal() }, 'Añadir'), usuario && h('button', { onclick: salir }, 'Salir')].filter(Boolean));
 }
 
 // ---------- Jugar ----------
@@ -83,10 +87,6 @@ function casilla(j, lista, i, s, k, orden, real, gente, equipo) {
 function verJugar() {
   const j = estado.abiertas[0];
   if (!j) {
-    if (WEB) return poner(h('section.papel.pila', {}, h('h2', {}, 'Carga una jornada para empezar'),
-      h('p', {}, 'Esta web no incluye datos de jornadas. Se cargan desde un archivo y se quedan solo en este navegador, igual que tu saldo y tus apuestas.'),
-      h('p', {}, 'El archivo se crea en tu ordenador, con la app de escritorio, ejecutando «python app.py --exportar».'),
-      h('div', {}, h('button.fuerte', { onclick: actualizar }, 'Cargar datos'))));
     poner(h('section.papel.pila', {}, h('h2', {}, 'Ahora no hay ninguna jornada abierta'),
       h('p', {}, estado.sincronizacion.activo ? 'Se están descargando los datos. Tarda alrededor de un minuto la primera vez.' : 'La siguiente aparecerá aquí en cuanto se publique.'),
       h('div', {}, h('button', { onclick: actualizar }, 'Buscar jornadas'))));
@@ -240,8 +240,9 @@ async function verJornadas() {
   const js = (await api('jornadas')).reverse();
   if (ruta() !== 'jornadas') return;
   const s = estado.sincronizacion;
-  poner(h('section.papel.pila', {}, h('div.fila.entre', {}, h('h2', {}, 'Jornadas'), h('button', { onclick: actualizar, disabled: s.activo }, WEB ? 'Cargar datos' : 'Actualizar datos')),
-    h('p.nota', {}, 'Los premios publicados se recalculan con las normas oficiales. Una jornada solo se da por buena si recaudación, bote y acertantes cuadran con ellos.')),
+  poner(h('section.papel.pila', {}, h('div.fila.entre', {}, h('h2', {}, 'Jornadas'), h('button', { onclick: actualizar, disabled: s.activo }, 'Actualizar datos')),
+    h('p.nota', {}, 'Los premios publicados se recalculan con las normas oficiales. Una jornada solo se da por buena si recaudación, bote y acertantes cuadran con ellos.'),
+    estado.actualizado && h('p.nota', {}, `Datos actualizados: ${hora(estado.actualizado)}.`)),
   js.map(j => h('details.papel', {}, h('summary', {}, h('strong', {}, `Jornada ${j.jornada}`), ` · ${fecha(j.fecha)} · `,
     j.escrutada ? `recaudación ${eur(j.recaudacion)}` : j.descuadre || (j.cierre > estado.ahora ? 'abierta' : 'en juego')),
   h('div.pila', {}, j.combinacion && h('div.comb', {}, [...j.combinacion, ...j.pleno].map(s => h('span', {}, s))),
@@ -251,23 +252,54 @@ async function verJornadas() {
     h('p.nota', {}, 'Quien acierta el pleno cobra también el premio de 14.')]))));
 }
 
+// ---------- Usuarios (solo en la web) ----------
+let usuario = null;
+function verAcceso(nuevo, nombre = '') {
+  const campo = h('input', { type: 'text', value: nombre, maxlength: 20, required: true, autocomplete: 'off', autocapitalize: 'words' });
+  poner(h('form.papel.pila.acceso', { onsubmit: ev => { ev.preventDefault(); acceder(nuevo, campo.value); } },
+    h('h2', {}, nuevo ? 'Crear usuario' : 'Entrar'),
+    h('p', {}, nuevo ? 'Elige un nombre y empiezas con 100 € ficticios.' : 'Escribe tu nombre de usuario para ver tu saldo y tus quinielas.'),
+    h('label', {}, 'Nombre de usuario', campo), h('button.fuerte', {}, nuevo ? 'Crear y entrar' : 'Entrar'),
+    h('p', {}, nuevo ? '¿Ya tienes usuario? ' : '¿Es tu primera vez? ', h('a', { href: nuevo ? '#entrar' : '#crear' }, nuevo ? 'Entrar' : 'Crear usuario')),
+    h('p.nota', {}, 'Cada usuario se guarda en el navegador donde se crea. Entra siempre desde el mismo dispositivo.')));
+  campo.focus();
+}
+const acceder = intentar(async (nuevo, nombre) => {
+  usuario = (await api(nuevo ? 'crear-usuario' : 'entrar', { nombre })).nombre;
+  await iniciar();
+  if (ruta() === 'jugar') await pintar(); else location.hash = '#jugar';
+});
+const salir = intentar(async () => {
+  await api('salir', {});
+  usuario = null; boleto = null; claveBoleto = ''; origen = null; turno++;
+  if (ruta() === 'entrar') await pintar(); else location.hash = '#entrar';
+});
+
 // ---------- Navegación ----------
-const VISTAS = { jugar: verJugar, apuestas: verApuestas, estrategias: verEstrategias, jornadas: verJornadas };
-const ruta = () => VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'jugar';
+const VISTAS = { entrar: () => verAcceso(false), crear: () => verAcceso(true), jugar: verJugar, apuestas: verApuestas, estrategias: verEstrategias, jornadas: verJornadas };
+const ACCESO = ['entrar', 'crear'];
+function ruta() {
+  const r = location.hash.slice(1), fuera = WEB && !usuario;
+  if (fuera) return ACCESO.includes(r) ? r : 'entrar';
+  return VISTAS[r] && !ACCESO.includes(r) ? r : 'jugar';
+}
 const pintar = intentar(async () => {
+  $('#pestanas').hidden = $('#saldo').hidden = WEB && !usuario;
   document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === ruta() ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   await VISTAS[ruta()]();
 });
-async function refrescar() { estado = await api('estado'); pintarSaldo(); pintarAviso(); }
+async function refrescar() { if (WEB && !usuario) return; estado = await api('estado'); pintarSaldo(); pintarAviso(); }
 const actualizar = intentar(async () => {
-  if (WEB) return $('#archivo').click();
-  await api('actualizar', {}); await refrescar(); vigilar();
+  await api('actualizar', {});
+  await refrescar();
+  if (WEB) await pintar(); else vigilar();
 });
-let reloj;
+let reloj, vueltas = 0;
 async function vigilar() {
   clearTimeout(reloj);
   const activo = estado?.sincronizacion.activo;
   try {
+    if (WEB && ++vueltas % 10 === 0) await api('actualizar', {}); // cada 10 minutos
     await refrescar();
     if (avisoPropio.startsWith('No hay conexión')) avisar('');
     if (activo && !estado.sincronizacion.activo) pintar();
@@ -281,16 +313,14 @@ $('#ingreso').addEventListener('close', intentar(async () => {
   await refrescar();
   if (ruta() === 'jugar' && estado.abiertas[0]) pintarResumen(estado.abiertas[0]);
 }));
-$('#archivo').addEventListener('change', intentar(async ev => {
-  const f = ev.target.files[0];
-  if (!f) return;
-  let datos;
-  try { datos = JSON.parse(await f.text()); } catch { throw new Error('Ese archivo no es de datos de jornadas'); } finally { ev.target.value = ''; }
-  const r = await api('importar', datos);
-  await refrescar();
-  await pintar();
-  avisar(`Datos cargados: ${plural(r.jornadas, 'jornada', 'jornadas')}.`);
-}));
 window.addEventListener('hashchange', pintar);
-await intentar(async () => { await refrescar(); estrategias = await api('estrategias'); await pintar(); })();
+async function iniciar() { await refrescar(); estrategias = await api('estrategias'); }
+await intentar(async () => {
+  if (WEB) {
+    usuario = (await api('sesion')).nombre;
+    await api('actualizar', {});
+  }
+  if (!WEB || usuario) await iniciar();
+  await pintar();
+})();
 vigilar();
