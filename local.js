@@ -2,7 +2,7 @@
 // quiniela/servidor.py, mas usuarios por nombre (sin contraseña: es un juego).
 // Usuarios, saldos y apuestas se guardan solo en este navegador; las jornadas
 // vienen de datos.json, que publica .github/workflows/publicar.yml.
-import * as m from './motor.js';
+import * as m from './motor.js?v=480fffe';
 
 const CLAVE = 'quiniela-de-mentira', SALDO_INICIAL = 10000;
 const INICIALES = [['Favoritos', 'valor', 0], ['Equilibrada', 'valor', 0.3], ['Contracorriente', 'valor', 0.6], ['Lo que juega la gente', 'masa', 0], ['Al azar', 'azar', 0]];

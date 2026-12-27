@@ -1,6 +1,6 @@
 // En GitHub Pages no hay servidor: local.js hace sus veces en el navegador.
 const WEB = location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).has('web');
-const servidor = WEB && (await import('./local.js')).crear(localStorage, async () => {
+const servidor = WEB && (await import('./local.js?v=480fffe')).crear(localStorage, async () => {
   const r = await fetch('datos.json', { cache: 'no-cache' }).catch(() => null);
   if (!r?.ok) throw new Error('No se han podido cargar las jornadas. Prueba a recargar la página.');
   return r.json();
