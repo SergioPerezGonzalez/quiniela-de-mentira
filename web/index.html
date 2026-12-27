@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<meta name="description" content="Simulador personal de quiniela con dinero ficticio.">
+<title>Quiniela de mentira</title>
+<link rel="icon" href="icono.svg">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="cabecera">
+  <h1>Quiniela <span>de mentira</span></h1>
+  <nav id="pestanas" aria-label="Secciones">
+    <a href="#jugar">Jugar</a><a href="#apuestas">Mis apuestas</a><a href="#estrategias">Estrategias</a><a href="#jornadas">Jornadas</a>
+  </nav>
+  <div id="saldo" class="saldo"></div>
+</header>
+<p id="aviso" class="aviso" role="status" hidden></p>
+<main id="vista"></main>
+<footer class="pie">Simulador personal con dinero ficticio. No se puede apostar ni ganar dinero real. Sin relación con Loterías y Apuestas del Estado.</footer>
+<input id="archivo" type="file" accept=".json,application/json" hidden>
+<dialog id="ingreso">
+  <form method="dialog">
+    <h2>Añadir saldo ficticio</h2>
+    <label>Importe en euros <input id="importe" type="number" min="1" max="10000" step="0.01" value="50" required></label>
+    <div class="fila"><button value="no" formnovalidate class="suave">Cancelar</button><button value="si" class="fuerte">Añadir</button></div>
+  </form>
+</dialog>
+<script src="app.js" type="module"></script>
+</body>
+</html>

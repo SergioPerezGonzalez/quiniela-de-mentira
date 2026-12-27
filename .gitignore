@@ -1,0 +1,5 @@
+__pycache__/
+.claude/
+# Saldo y apuestas del usuario, y datos de terceros que no se pueden publicar.
+datos/
+tests/jornadas_2026_27.json
