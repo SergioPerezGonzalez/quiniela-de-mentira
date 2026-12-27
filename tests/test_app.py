@@ -10,6 +10,7 @@ from pathlib import Path
 from quiniela import fuente
 from quiniela.almacen import Almacen, NoPermitido
 from quiniela.boleto import BoletoInvalido
+from quiniela.publicar import publicar
 from quiniela.servidor import App, Sincronizador, crear
 from tests.datos import reales
 
@@ -149,6 +150,23 @@ class Servidor(Base):
         self.pedidas.clear()
         self.sinc.sincronizar()
         self.assertEqual(self.pedidas, [1, 4])
+
+    def test_publicar_conserva_lo_anterior_y_pide_solo_lo_pendiente(self):
+        f = Path(self.tmp.name) / "datos.json"
+        self.assertEqual(publicar(f, f, self._descargar, 0), 3)
+        antes = json.loads(f.read_text(encoding="utf-8"))["jornadas"]
+        self.assertEqual([j["jornada"] for j in antes], [1, 2, 3])
+        self.assertEqual(D(antes[0]["recaudacion"]), reales()[0]["recaudacion"])
+        self.pedidas.clear()
+        publicar(f, f, self._descargar, 0)
+        self.assertEqual(self.pedidas, [1, 4])
+        self.assertEqual(json.loads(f.read_text(encoding="utf-8"))["jornadas"], antes)
+
+        def rota(n):
+            raise OSError("sin red")
+        with self.assertRaises(OSError):
+            publicar(f, f, rota, 0)
+        self.assertEqual(json.loads(f.read_text(encoding="utf-8"))["jornadas"], antes)
 
     def test_generar_probar_y_errores(self):
         self.guardar()

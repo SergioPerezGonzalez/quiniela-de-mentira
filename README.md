@@ -14,11 +14,11 @@ Se abre en http://localhost:8015 y descarga las jornadas.
 
 ## En la web
 
-La versión publicada funciona sin servidor y guarda el saldo y las apuestas solo en el navegador. Este repositorio no incluye datos de jornadas porque son de terceros. Para usarla:
+https://sergioperezgonzalez.github.io/quiniela-de-mentira/
 
-1. Ejecuta `python app.py --exportar`, que crea `datos/jornadas.json`.
-2. En la web, pulsa **Cargar datos** y elige ese archivo.
-3. Repítelo tras cada jornada para cobrar los premios y ver la siguiente.
+Cada persona crea un usuario solo con su nombre, sin contraseña, y empieza con 100 € ficticios. Usuarios, saldos y apuestas se guardan en el navegador donde se crean: no se comparten entre dispositivos.
+
+Las jornadas se renuevan solas varias veces al día. Los datos proceden de [eduardolosilla.es](https://www.eduardolosilla.es) y pertenecen a sus titulares.
 
 ## Tests
 

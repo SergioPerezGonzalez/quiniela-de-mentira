@@ -1,5 +1,6 @@
 __pycache__/
 .claude/
-# Saldo y apuestas del usuario, y datos de terceros que no se pueden publicar.
+# Saldo y apuestas del usuario, y jornadas (solo se publican en gh-pages).
 datos/
+web/datos.json
 tests/jornadas_2026_27.json

@@ -7,7 +7,6 @@ Lo que la hace útil es que sea **realista**: se cobra lo que se habría cobrado
 
 ```
 python app.py                              # arranca en http://localhost:8015 y descarga lo que falte
-python app.py --exportar                   # crea datos/jornadas.json para cargarlo en la versión web
 python -m unittest discover -s tests -t .  # todos los tests (unos segundos, sin red)
 ```
 
@@ -22,16 +21,21 @@ Python 3.12+ sin dependencias; web en HTML/CSS/JS sin compilar. No añadir libre
 - `quiniela/almacen.py`: SQLite en `datos/quiniela.db` (saldo real del usuario: no borrar ni usar en pruebas).
 - `quiniela/servidor.py`: API JSON en 127.0.0.1 y sincronización en segundo plano.
 - `web/`: interfaz. Es la misma en local y en GitHub Pages.
+- `quiniela/publicar.py`: crea el `datos.json` de la web a partir del ya publicado. No toca la base del usuario.
+- `.github/workflows/publicar.yml`: publica la web y renueva las jornadas.
 - `web/motor.js` y `web/local.js`: motor y «servidor» en JavaScript para GitHub Pages, donde no hay Python.
 - `tests/jornadas_2026_27.json`: jornadas 1-31 reales; son la referencia de los tests. No se sube al repositorio.
 
 ## Versión web (GitHub Pages)
 
-- La rama `gh-pages` contiene solo `web/`. Para publicar, después de confirmar los cambios en `main`:
-  `git subtree split --prefix web -b gh-pages` y `git push origin gh-pages`.
+- Dirección: https://sergioperezgonzalez.github.io/quiniela-de-mentira/. La usan el usuario y su padre.
+- Subir a `main` publica solo: la tarea copia `web/` a la rama `gh-pages` y renueva `datos.json`. También corre 6 veces al día. No editar `gh-pages` a mano.
+- Si la descarga falla o no cuadra, la tarea termina con error y la web conserva los datos anteriores.
+- Usuarios solo con nombre, sin contraseña, por decisión del usuario: es un experimento. Se guardan en el navegador (`localStorage`), no se comparten entre dispositivos.
+- No cambiar el formato guardado sin migrarlo en `leer()` de `local.js`: se perderían saldos reales.
 - Todo cambio en `reglas.py`, `boleto.py` o `estrategias.py` se replica en `motor.js`; `tests/test_paridad.py` falla si difieren (necesita Node).
-- El repositorio es público: no subir `datos/`, las jornadas reales ni datos personales.
-- Para probarla en local: `http://localhost:8015/?web`. Usa su propio saldo, guardado en el navegador.
+- El repositorio es público: no subir `datos/`, saldos ni datos personales. Las jornadas solo van en `gh-pages`.
+- Para probarla en local: `http://localhost:8015/?web`, con un `web/datos.json` creado con `python -m quiniela.publicar web/datos.json web/datos.json`.
 
 ## Reglas del juego
 
@@ -46,7 +50,7 @@ Python 3.12+ sin dependencias; web en HTML/CSS/JS sin compilar. No añadir libre
 
 ## Datos
 
-- Todo sale de `eduardolosilla.es/quiniela/ayudas/escrutinio/jornada_N`. Su robots.txt lo permite, pero el contenido tiene derechos reservados: uso local, sin publicar los datos ni usar sus logos.
+- Todo sale de `eduardolosilla.es/quiniela/ayudas/escrutinio/jornada_N`. Su robots.txt lo permite, pero sus condiciones reservan el contenido y piden permiso escrito para publicarlo. El usuario, avisado, decidió incluir los datos en la web: se cita la fuente, sin logos, y se retiran si lo piden.
 - La web de SELAE bloquea el acceso automático. No intentar esquivarlo.
 - Peticiones de una en una, con pausa y `User-Agent` honesto. Una jornada escrutada no se vuelve a pedir.
 - La URL solo sirve la temporada en curso. Las jornadas pasadas se conservan en la base.

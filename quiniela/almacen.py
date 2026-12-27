@@ -48,6 +48,15 @@ def _json(o):
     return json.dumps(o, ensure_ascii=False, default=str)
 
 
+def de_json(d):
+    """Devuelve a una jornada leida de JSON sus tipos exactos."""
+    d = dict(d, recaudacion=Decimal(d["recaudacion"]), bote=Decimal(d["bote"]))
+    for k in ("acertantes", "premios"):
+        if d[k]:
+            d[k] = {int(c): (int(v) if k == "acertantes" else Decimal(v)) for c, v in d[k].items()}
+    return d
+
+
 class Almacen:
     def __init__(self, ruta=RUTA):
         self.ruta = str(ruta)
@@ -81,13 +90,7 @@ class Almacen:
     # --- jornadas ---
     @staticmethod
     def _jornada(f):
-        d = json.loads(f["datos"])
-        d["recaudacion"], d["bote"] = Decimal(d["recaudacion"]), Decimal(d["bote"])
-        for k in ("acertantes", "premios"):
-            if d[k]:
-                d[k] = {int(c): (int(v) if k == "acertantes" else Decimal(v)) for c, v in d[k].items()}
-        d["escrutada"], d["actualizada"] = bool(f["escrutada"]), f["actualizada"]
-        return d
+        return {**de_json(json.loads(f["datos"])), "escrutada": bool(f["escrutada"]), "actualizada": f["actualizada"]}
 
     def guardar_jornada(self, d, ahora):
         """Guarda la jornada y, si ya hay escrutinio valido, paga sus apuestas."""

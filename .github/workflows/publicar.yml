@@ -1,0 +1,44 @@
+# Publica web/ en GitHub Pages (rama gh-pages) y renueva las jornadas.
+name: Publicar
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5,9,11,15,19,22 * * *"  # UTC
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: publicar
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: sitio
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m unittest discover -s tests -t .
+        if: github.event_name == 'push'
+      - name: Renovar jornadas
+        run: python -m quiniela.publicar sitio/datos.json nuevo.json
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv nuevo.json sitio/datos.json
+          cp web/* sitio/
+          cd sitio
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publicar web y jornadas"
+          git push
+          # Un push hecho por una tarea puede no reconstruir Pages: se pide.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
