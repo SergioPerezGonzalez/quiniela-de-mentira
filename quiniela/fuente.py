@@ -42,6 +42,14 @@ def _estado(t):
     return json.loads(s)
 
 
+def actual(t):
+    """(temporada, jornada) en curso segun cualquier pagina."""
+    gen = _estado(t).get("datosGeneralesQuiniela") or {}
+    if not gen.get("temporada") or not gen.get("jornada"):
+        raise FormatoInesperado("la página ha llegado sin datos")
+    return gen["temporada"], gen["jornada"]
+
+
 def _terna(fila, claves):
     """Porcentajes como fracciones que suman 1, o None si aun no se publican."""
     try:

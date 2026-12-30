@@ -14,6 +14,7 @@ from .boleto import coste, normalizar, num_apuestas
 WEB = Path(__file__).resolve().parent.parent / "web"
 TIPOS = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml"}
 FRESCURA = 600  # segundos sin volver a pedir una jornada pendiente
+INTENTOS = 3
 
 
 class Sincronizador:
@@ -39,10 +40,18 @@ class Sincronizador:
             self.estado["activo"] = False
             self.cerrojo.release()
 
-    def _traer(self, n):
-        t = self.descargar(n)
-        self.almacen.guardar_jornada(fuente.interpretar(t, n), fuente.ahora())
-        return t
+    def _leer(self, n, interpretar, intentos=INTENTOS):
+        """A ratos la web entrega la pagina sin datos: se repite, cada vez con mas pausa."""
+        for i in range(1, intentos + 1):
+            try:
+                return interpretar(self.descargar(n))
+            except (fuente.FormatoInesperado, OSError):
+                if i == intentos:
+                    raise
+                time.sleep(self.pausa * 10 * i)
+
+    def _traer(self, n, intentos):
+        self.almacen.guardar_jornada(self._leer(n, lambda t: fuente.interpretar(t, n), intentos), fuente.ahora())
 
     def sincronizar(self, forzar=False):
         guardadas = self.almacen.jornadas()
@@ -53,19 +62,24 @@ class Sincronizador:
                 and any(not j["escrutada"] for j in tengo.values()):
             return
         # La portada de una jornada cualquiera dice cual es la actual.
-        gen = fuente._estado(self.descargar(1))["datosGeneralesQuiniela"]
-        if gen["temporada"] != temporada:
+        try:
+            de, actual = self._leer(1, fuente.actual)
+        except fuente.FormatoInesperado:
+            if not tengo:
+                raise
+            de, actual = temporada, max(tengo)
+        if de != temporada:
             tengo = {}
-        pendientes = [n for n in range(1, gen["jornada"] + 2) if n not in tengo or not tengo[n]["escrutada"]]
+        pendientes = [n for n in range(1, actual + 2) if n not in tengo or not tengo[n]["escrutada"]]
         self.estado["total"] = len(pendientes)
         fallos = []
         # Primero la mas reciente: es la que se puede jugar.
         for n in reversed(pendientes):
             time.sleep(self.pausa)
             try:
-                self._traer(n)
+                self._traer(n, INTENTOS if n <= actual else 1)
             except (fuente.FormatoInesperado, OSError) as e:
-                if n <= gen["jornada"]:  # la siguiente puede no estar publicada
+                if n <= actual:  # la siguiente puede no estar publicada
                     fallos.append(f"jornada {n} ({e})")
             self.estado["hechas"] += 1
         if fallos:

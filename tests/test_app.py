@@ -10,6 +10,7 @@ from pathlib import Path
 from quiniela import fuente
 from quiniela.almacen import Almacen, NoPermitido
 from quiniela.boleto import BoletoInvalido
+from quiniela.fuente import FormatoInesperado
 from quiniela.publicar import publicar
 from quiniela.servidor import App, Sincronizador, crear
 from tests.datos import reales
@@ -161,6 +162,22 @@ class Servidor(Base):
         publicar(f, f, self._descargar, 0)
         self.assertEqual(self.pedidas, [1, 4])
         self.assertEqual(json.loads(f.read_text(encoding="utf-8"))["jornadas"], antes)
+
+        # A veces la web entrega la pagina sin datos: se reintenta, y si la
+        # portada sigue vacia bastan las jornadas ya conocidas.
+        vacia = '<script id="eduardo-losilla-state">{}</script>'
+        fallos = {1: 1}
+
+        def a_ratos(n):
+            fallos[n] = fallos.get(n, 0) - 1
+            return vacia if fallos[n] >= 0 else self._descargar(n)
+        self.assertEqual(publicar(Path(self.tmp.name) / "no-existe", f, a_ratos, 0), 3)
+        self.pedidas.clear()
+        publicar(f, f, lambda n: vacia if n == 1 else self._descargar(n), 0)
+        self.assertEqual(self.pedidas, [4])
+        self.assertEqual(json.loads(f.read_text(encoding="utf-8"))["jornadas"], antes)
+        with self.assertRaises(FormatoInesperado):
+            publicar(Path(self.tmp.name) / "no-existe", f, lambda n: vacia, 0)
 
         def rota(n):
             raise OSError("sin red")
