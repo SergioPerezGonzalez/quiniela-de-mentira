@@ -46,7 +46,7 @@ jobs:
           # La version en la direccion evita que el navegador mezcle archivos
           # viejos y nuevos: Pages los deja 10 minutos en cache.
           V=$(git rev-parse --short HEAD:web)
-          sed -i -E "s#(['\"/])((app|local|motor)\.js|estilo\.css)(['\"])#\1\2?v=$V\4#g" sitio/index.html sitio/app.js sitio/local.js
+          sed -i -E "s#(['\"/])((app|local|motor|almacenes|config)\.js|estilo\.css)(['\"])#\1\2?v=$V\4#g" sitio/index.html sitio/app.js sitio/local.js sitio/almacenes.js
           cd sitio
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

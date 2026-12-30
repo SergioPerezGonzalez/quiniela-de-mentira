@@ -24,18 +24,24 @@ Python 3.12+ sin dependencias; web en HTML/CSS/JS sin compilar. No añadir libre
 - `quiniela/publicar.py`: crea el `datos.json` de la web a partir del ya publicado. No toca la base del usuario.
 - `.github/workflows/publicar.yml`: publica la web y renueva las jornadas.
 - `web/motor.js` y `web/local.js`: motor y «servidor» en JavaScript para GitHub Pages, donde no hay Python.
+- `web/almacenes.js`: dónde se guardan los usuarios, en el navegador o en Supabase. `web/config.js` elige: con `url` vacía, en el navegador.
+- `nube/usuarios.sql`: tabla y funciones de Supabase.
 - `tests/jornadas_2026_27.json`: jornadas 1-31 reales; son la referencia de los tests. No se sube al repositorio.
 
 ## Versión web (GitHub Pages)
 
 - Dirección: https://sergioperezgonzalez.github.io/quiniela-de-mentira/. La usan el usuario y su padre.
 - Subir a `main` publica solo: la tarea copia `web/` a la rama `gh-pages` y renueva `datos.json`. También corre 6 veces al día. No editar `gh-pages` a mano.
-- Si la descarga falla o no cuadra, la tarea termina con error y la web conserva los datos anteriores.
-- Usuarios solo con nombre, sin contraseña, por decisión del usuario: es un experimento. Se guardan en el navegador (`localStorage`), no se comparten entre dispositivos.
-- No cambiar el formato guardado sin migrarlo en `leer()` de `local.js`: se perderían saldos reales.
+- A ratos la fuente entrega páginas sin datos y Cloudflare las guarda 10 minutos. Por eso la tarea repite cada 16 minutos, no antes. Si no lo logra, publica con los datos que ya había; solo termina con error si pasan dos días sin renovarlos.
+- Usuarios solo con nombre, sin contraseña, por decisión del usuario: es un experimento.
+- Usuarios compartidos en Supabase, proyecto `quiniela-de-mentira` (plan gratuito, cuenta del usuario). Si cambia la dirección, actualizar `config.js` y la CSP de `index.html`. Para probar, usar nombres que empiecen por «ZZ» y borrarlos después.
+- La clave de `config.js` es la pública («publishable»); la secreta no se guarda en ningún sitio. Con la pública solo se pueden usar las tres funciones del SQL. No abrir la tabla.
+- `guardar_usuario` exige la versión leída: si dos dispositivos juegan a la vez, `cambiar()` relee y repite. No quitarlo: se perderían apuestas.
+- El plan gratuito de Supabase pausa la base tras una semana casi sin uso; se reactiva desde su panel.
+- No cambiar el formato guardado sin migrarlo en `leer()` de `almacenes.js`: se perderían saldos reales. Vale igual para `datos` en Supabase.
 - Todo cambio en `reglas.py`, `boleto.py` o `estrategias.py` se replica en `motor.js`; `tests/test_paridad.py` falla si difieren (necesita Node).
 - El repositorio es público: no subir `datos/`, saldos ni datos personales. Las jornadas solo van en `gh-pages`.
-- Para probarla en local: `http://localhost:8015/?web`, con un `web/datos.json` creado con `python -m quiniela.publicar web/datos.json web/datos.json`.
+- Para probarla en local: `http://localhost:8015/?web`, que nunca usa los usuarios compartidos, con un `web/datos.json` creado con `python -m quiniela.publicar web/datos.json web/datos.json`.
 
 ## Reglas del juego
 

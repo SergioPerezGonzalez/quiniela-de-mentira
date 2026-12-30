@@ -16,7 +16,7 @@ Se abre en http://localhost:8015 y descarga las jornadas.
 
 https://sergioperezgonzalez.github.io/quiniela-de-mentira/
 
-Cada persona crea un usuario solo con su nombre, sin contraseña, y empieza con 100 € ficticios. Usuarios, saldos y apuestas se guardan en el navegador donde se crean: no se comparten entre dispositivos.
+Cada persona crea un usuario solo con su nombre, sin contraseña, y empieza con 100 € ficticios. Se puede entrar desde cualquier dispositivo y ver las quinielas de los demás. Usuarios, saldos y apuestas se guardan en Supabase (`nube/usuarios.sql`); con `web/config.js` vacío, solo en el navegador.
 
 Las jornadas se renuevan solas varias veces al día. Los datos proceden de [eduardolosilla.es](https://www.eduardolosilla.es) y pertenecen a sus titulares.
 
