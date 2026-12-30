@@ -1,10 +1,17 @@
 // En GitHub Pages no hay servidor: local.js hace sus veces en el navegador.
 const WEB = location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).has('web');
-const servidor = WEB && (await import('./local.js?v=480fffe')).crear(localStorage, async () => {
+async function prepararWeb() {
+  const [{ crear }, { enNavegador, enNube }, { NUBE }] = await Promise.all([import('./local.js?v=e3434c0'), import('./almacenes.js?v=e3434c0'), import('./config.js?v=e3434c0')]);
+  // En local, «?web» usa solo este navegador; «?web=nube» usa los usuarios reales.
+  const nube = NUBE.url && (location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).get('web') === 'nube');
+  return { compartido: Boolean(nube), llamar: crear(nube ? enNube(NUBE, localStorage) : enNavegador(localStorage), traerJornadas) };
+}
+async function traerJornadas() {
   const r = await fetch('datos.json', { cache: 'no-cache' }).catch(() => null);
   if (!r?.ok) throw new Error('No se han podido cargar las jornadas. Prueba a recargar la página.');
   return r.json();
-});
+}
+const web = WEB && await prepararWeb(), servidor = web && web.llamar, COMPARTIDO = web && web.compartido;
 
 const $ = s => document.querySelector(s);
 const vista = $('#vista');
@@ -48,7 +55,7 @@ async function api(ruta, datos) {
   return j;
 }
 
-let estado, estrategias = [], avisoPropio = '';
+let estado, estrategias = [], avisoPropio = '', avisoRed = false;
 let boleto = null, claveBoleto = '', origen = null, valoracion = null, turno = 0;
 
 function avisar(t) { avisoPropio = t; pintarAviso(); }
@@ -167,24 +174,47 @@ function marcas(b, comb, pleno) {
   const una = (s, r) => h('span' + (r ? (s.includes(r) ? '.ok' : '.mal') : ''), {}, s);
   return h('div.comb', {}, b.signos.map((s, i) => una(s, comb?.[i])), b.pleno.map((s, i) => una(s, pleno?.[i])));
 }
+function tarjeta(a, js) {
+  const j = js.find(x => x.temporada === a.temporada && x.jornada === a.jornada);
+  const ac = a.resultado?.aciertos, pendiente = a.premio == null;
+  const premiadas = ac ? [15, 14, 13, 12, 11, 10].filter(c => ac[c]).map(c => `${num(ac[c])} de ${c}`).join(', ') : '';
+  return h('section.papel.pila', {}, h('div.fila.entre', {}, h('h3', {}, `Jornada ${a.jornada}`),
+    h('strong' + (a.premio ? '.gana' : ''), {}, pendiente ? 'Pendiente' : a.premio ? `Premio: ${cent(a.premio)}` : 'Sin premio')),
+    h('p.nota', {}, [j && fecha(j.fecha), `${num(a.columnas)} apuestas`, cent(a.coste), a.estrategia].filter(Boolean).join(' · ')),
+    a.boleto.tipo === 'multiple' && marcas(a.boleto, pendiente ? null : j?.combinacion, pendiente ? null : j?.pleno),
+    premiadas && h('p', {}, `Aciertos: ${premiadas}`), j?.descuadre && h('p.nota', {}, `En espera: ${j.descuadre}. No se paga hasta que los datos cuadren.`));
+}
+const balance = r => r.ganado - r.jugado + r.en_juego;
+
 async function verApuestas() {
   const [as, js] = await Promise.all([api('apuestas'), api('jornadas')]);
   if (ruta() !== 'apuestas') return;
-  const r = estado.resumen, balance = r.ganado - r.jugado + r.en_juego;
-  const lista = as.map(a => {
-    const j = js.find(x => x.temporada === a.temporada && x.jornada === a.jornada);
-    const ac = a.resultado?.aciertos;
-    const premiadas = ac ? [15, 14, 13, 12, 11, 10].filter(c => ac[c]).map(c => `${num(ac[c])} de ${c}`).join(', ') : '';
-    return h('section.papel.pila', {}, h('div.fila.entre', {}, h('h3', {}, `Jornada ${a.jornada}`),
-      h('strong' + (a.premio ? '.gana' : ''), {}, a.premio == null ? 'Pendiente' : a.premio ? `Premio: ${cent(a.premio)}` : 'Sin premio')),
-      h('p.nota', {}, [fecha(j.fecha), `${num(a.columnas)} apuestas`, cent(a.coste), a.estrategia].filter(Boolean).join(' · ')),
-      a.boleto.tipo === 'multiple' && marcas(a.boleto, a.premio == null ? null : j.combinacion, a.premio == null ? null : j.pleno),
-      premiadas && h('p', {}, `Aciertos: ${premiadas}`), j.descuadre && h('p.nota', {}, `En espera: ${j.descuadre}. No se paga hasta que los datos cuadren.`));
-  });
+  const r = estado.resumen;
   poner(h('section.papel.pila', {}, h('h2', {}, 'Mis apuestas'),
     h('dl.datos', {}, h('dt', {}, 'Jugado'), h('dd', {}, cent(r.jugado)), h('dt', {}, 'Ganado'), h('dd', {}, cent(r.ganado)),
-      h('dt', {}, 'Pendiente de resultado'), h('dd', {}, cent(r.en_juego)), h('dt', {}, 'Balance de lo ya resuelto'), h('dd', {}, cent(balance)))),
-  lista.length ? lista : h('section.papel.pila', {}, h('p', {}, 'Todavía no has jugado ningún boleto.'), h('div', {}, h('a', { href: '#jugar' }, 'Rellenar el primero'))));
+      h('dt', {}, 'Pendiente de resultado'), h('dd', {}, cent(r.en_juego)), h('dt', {}, 'Balance de lo ya resuelto'), h('dd', {}, cent(balance(r))))),
+  as.length ? as.map(a => tarjeta(a, js)) : h('section.papel.pila', {}, h('p', {}, 'Todavía no has jugado ningún boleto.'), h('div', {}, h('a', { href: '#jugar' }, 'Rellenar el primero'))));
+}
+
+// ---------- Jugadores (solo en la web) ----------
+let elegido = null;
+async function verJugadores() {
+  const [todos, js] = await Promise.all([api('jugadores'), api('jornadas')]);
+  if (ruta() !== 'jugadores') return;
+  todos.sort((a, b) => balance(b.resumen) - balance(a.resumen));
+  const lista = h('div.pila');
+  function mostrar() {
+    const j = todos.find(x => x.nombre === elegido) ?? todos.find(x => !x.yo) ?? todos[0];
+    elegido = j.nombre;
+    tabla.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === elegido)));
+    lista.replaceChildren(h('h2', {}, `Quinielas de ${j.nombre}`), ...j.apuestas.length ? j.apuestas.slice(0, 20).map(a => tarjeta(a, js)) : [h('p.nota', {}, 'Todavía no ha jugado ningún boleto.')]);
+  }
+  const tabla = h('table', {}, h('thead', {}, h('tr', {}, ['Jugador', 'Balance', 'Ganado', 'En juego', 'Saldo'].map(t => h('th', {}, t)))),
+    h('tbody', {}, todos.map(j => h('tr', {}, h('td', {}, h('button', { onclick: () => { elegido = j.nombre; mostrar(); } }, j.nombre)),
+      h('td' + (balance(j.resumen) > 0 ? '.gana' : ''), {}, cent(balance(j.resumen))), h('td', {}, cent(j.resumen.ganado)), h('td', {}, cent(j.resumen.en_juego)), h('td', {}, cent(j.resumen.saldo))))));
+  poner(h('section.papel.pila', {}, h('h2', {}, 'Jugadores'), h('p.nota', {}, 'Ordenados por balance: lo ganado menos lo jugado en jornadas ya resueltas. El saldo añadido no cuenta.'),
+    h('div.tabla', {}, tabla)), lista);
+  mostrar();
 }
 
 // ---------- Estrategias ----------
@@ -261,7 +291,8 @@ function verAcceso(nuevo, nombre = '') {
     h('p', {}, nuevo ? 'Elige un nombre y empiezas con 100 € ficticios.' : 'Escribe tu nombre de usuario para ver tu saldo y tus quinielas.'),
     h('label', {}, 'Nombre de usuario', campo), h('button.fuerte', {}, nuevo ? 'Crear y entrar' : 'Entrar'),
     h('p', {}, nuevo ? '¿Ya tienes usuario? ' : '¿Es tu primera vez? ', h('a', { href: nuevo ? '#entrar' : '#crear' }, nuevo ? 'Entrar' : 'Crear usuario')),
-    h('p.nota', {}, 'Cada usuario se guarda en el navegador donde se crea. Entra siempre desde el mismo dispositivo.')));
+    h('p.nota', {}, COMPARTIDO ? 'Puedes entrar desde cualquier dispositivo. No hay contraseña: quien sepa tu nombre puede entrar y ver o jugar tu saldo.'
+      : 'Cada usuario se guarda en el navegador donde se crea. Entra siempre desde el mismo dispositivo.')));
   campo.focus();
 }
 const acceder = intentar(async (nuevo, nombre) => {
@@ -276,7 +307,7 @@ const salir = intentar(async () => {
 });
 
 // ---------- Navegación ----------
-const VISTAS = { entrar: () => verAcceso(false), crear: () => verAcceso(true), jugar: verJugar, apuestas: verApuestas, estrategias: verEstrategias, jornadas: verJornadas };
+const VISTAS = { entrar: () => verAcceso(false), crear: () => verAcceso(true), jugar: verJugar, apuestas: verApuestas, ...(WEB && { jugadores: verJugadores }), estrategias: verEstrategias, jornadas: verJornadas };
 const ACCESO = ['entrar', 'crear'];
 function ruta() {
   const r = location.hash.slice(1), fuera = WEB && !usuario;
@@ -285,6 +316,7 @@ function ruta() {
 }
 const pintar = intentar(async () => {
   $('#pestanas').hidden = $('#saldo').hidden = WEB && !usuario;
+  $('nav a[href="#jugadores"]').hidden = !WEB;
   document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === ruta() ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   await VISTAS[ruta()]();
 });
@@ -294,17 +326,21 @@ const actualizar = intentar(async () => {
   await refrescar();
   if (WEB) await pintar(); else vigilar();
 });
-let reloj, vueltas = 0;
+let reloj, vueltas = 0, listo = false;
 async function vigilar() {
   clearTimeout(reloj);
   const activo = estado?.sincronizacion.activo;
   try {
-    if (WEB && ++vueltas % 10 === 0) await api('actualizar', {}); // cada 10 minutos
-    await refrescar();
-    if (avisoPropio.startsWith('No hay conexión')) avisar('');
+    if (!listo) await arrancar();
+    else {
+      if (WEB && ++vueltas % 10 === 0) await api('actualizar', {}); // cada 10 minutos
+      await refrescar();
+    }
+    if (avisoRed) avisar('');
+    avisoRed = false;
     if (activo && !estado.sincronizacion.activo) pintar();
-  } catch (e) { avisar(e.message); }
-  reloj = setTimeout(vigilar, estado?.sincronizacion.activo ? 1500 : 60000);
+  } catch (e) { avisar(e.message); avisoRed = true; }
+  reloj = setTimeout(vigilar, estado?.sincronizacion.activo ? 1500 : listo ? 60000 : 10000);
 }
 
 $('#ingreso').addEventListener('close', intentar(async () => {
@@ -315,12 +351,13 @@ $('#ingreso').addEventListener('close', intentar(async () => {
 }));
 window.addEventListener('hashchange', pintar);
 async function iniciar() { await refrescar(); estrategias = await api('estrategias'); }
-await intentar(async () => {
+async function arrancar() {
   if (WEB) {
     usuario = (await api('sesion')).nombre;
     await api('actualizar', {});
   }
   if (!WEB || usuario) await iniciar();
+  listo = true;
   await pintar();
-})();
-vigilar();
+}
+await vigilar();

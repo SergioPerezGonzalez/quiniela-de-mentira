@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://znrjqlirasvnifqxneng.supabase.co">
 <meta name="robots" content="noindex">
 <meta name="description" content="Simulador personal de quiniela con dinero ficticio.">
 <title>Quiniela de mentira</title>
 <link rel="icon" href="icono.svg">
-<link rel="stylesheet" href="estilo.css?v=480fffe">
+<link rel="stylesheet" href="estilo.css?v=e3434c0">
 </head>
 <body>
 <header class="cabecera">
   <h1>Quiniela <span>de mentira</span></h1>
   <nav id="pestanas" aria-label="Secciones">
-    <a href="#jugar">Jugar</a><a href="#apuestas">Mis apuestas</a><a href="#estrategias">Estrategias</a><a href="#jornadas">Jornadas</a>
+    <a href="#jugar">Jugar</a><a href="#apuestas">Mis apuestas</a><a href="#jugadores" hidden>Jugadores</a><a href="#estrategias">Estrategias</a><a href="#jornadas">Jornadas</a>
   </nav>
   <div id="saldo" class="saldo"></div>
 </header>
@@ -28,6 +28,6 @@
     <div class="fila"><button value="no" formnovalidate class="suave">Cancelar</button><button value="si" class="fuerte">Añadir</button></div>
   </form>
 </dialog>
-<script src="app.js?v=480fffe" type="module"></script>
+<script src="app.js?v=e3434c0" type="module"></script>
 </body>
 </html>
