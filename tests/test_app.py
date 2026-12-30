@@ -179,6 +179,15 @@ class Servidor(Base):
         with self.assertRaises(FormatoInesperado):
             publicar(Path(self.tmp.name) / "no-existe", f, lambda n: vacia, 0)
 
+        # Si solo falla una jornada, las demas se guardan.
+        g = Path(self.tmp.name) / "parcial.json"
+        with self.assertRaises(FormatoInesperado):
+            publicar(g, g, lambda n: vacia if n == 2 else self._descargar(n), 0)
+        parcial = json.loads(g.read_text(encoding="utf-8"))
+        self.assertEqual(([j["jornada"] for j in parcial["jornadas"]], parcial["actualizado"]), ([1, 3], None))
+        publicar(g, g, self._descargar, 0)
+        self.assertEqual(json.loads(g.read_text(encoding="utf-8"))["jornadas"], antes)
+
         def rota(n):
             raise OSError("sin red")
         with self.assertRaises(OSError):

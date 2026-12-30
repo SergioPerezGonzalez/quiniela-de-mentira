@@ -11,10 +11,11 @@ permissions:
   pages: write
 concurrency:
   group: publicar
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   publicar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -27,7 +28,15 @@ jobs:
       - run: python -m unittest discover -s tests -t .
         if: github.event_name == 'push'
       - name: Renovar jornadas
-        run: python -m quiniela.publicar sitio/datos.json nuevo.json
+        # A ratos la fuente entrega paginas sin datos y su cache las guarda 10
+        # minutos (mas 5 de margen): repetir antes da la misma copia.
+        run: |
+          cp sitio/datos.json nuevo.json
+          for espera in ${{ github.event_name == 'push' && '0' || '960 960 0' }}; do
+            python -m quiniela.publicar nuevo.json nuevo.json && exit 0
+            sleep $espera
+          done
+          echo "::warning::No se han podido renovar todas las jornadas; se conservan las anteriores"
       - name: Publicar
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,3 +55,5 @@ jobs:
           git push
           # Un push hecho por una tarea puede no reconstruir Pages: se pide.
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Avisar si los datos se quedan viejos
+        run: python -c "import json, time; t = json.load(open('sitio/datos.json'))['actualizado']; assert time.time() - t < 172800, 'Mas de dos dias sin renovar las jornadas'"
