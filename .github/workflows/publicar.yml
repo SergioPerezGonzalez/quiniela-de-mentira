@@ -15,7 +15,7 @@ concurrency:
 jobs:
   publicar:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -28,11 +28,11 @@ jobs:
       - run: python -m unittest discover -s tests -t .
         if: github.event_name == 'push'
       - name: Renovar jornadas
-        # A ratos la fuente entrega paginas sin datos y su cache las guarda 10
-        # minutos (mas 5 de margen): repetir antes da la misma copia.
+        # Muchas veces la fuente genera la pagina sin datos, y su cache la
+        # guarda 10 minutos (mas 5 de margen): repetir antes da la misma copia.
         run: |
           cp sitio/datos.json nuevo.json
-          for espera in ${{ github.event_name == 'push' && '0' || '960 960 0' }}; do
+          for espera in ${{ github.event_name == 'push' && '0' || '960 960 960 960 0' }}; do
             python -m quiniela.publicar nuevo.json nuevo.json && exit 0
             sleep $espera
           done

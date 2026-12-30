@@ -31,8 +31,8 @@ Python 3.12+ sin dependencias; web en HTML/CSS/JS sin compilar. No añadir libre
 ## Versión web (GitHub Pages)
 
 - Dirección: https://sergioperezgonzalez.github.io/quiniela-de-mentira/. La usan el usuario y su padre.
-- Subir a `main` publica solo: la tarea copia `web/` a la rama `gh-pages` y renueva `datos.json`. También corre 6 veces al día. No editar `gh-pages` a mano.
-- A ratos la fuente entrega páginas sin datos y Cloudflare las guarda 10 minutos. Por eso la tarea repite cada 16 minutos, no antes. Si no lo logra, publica con los datos que ya había; solo termina con error si pasan dos días sin renovarlos.
+- Subir a `main` publica solo: la tarea copia `web/` a la rama `gh-pages` y renueva `datos.json`. También está programada 6 veces al día, aunque GitHub se salta algunas (en la práctica, 2 o 3). No editar `gh-pages` a mano.
+- La fuente genera a menudo páginas sin datos (el 30-12-2026, 3 de 4; a cualquiera, no solo a GitHub) y su caché las guarda 10 minutos. Por eso la tarea hace hasta cinco intentos separados 16 minutos; repetir antes no sirve. Si no lo logra, publica con los datos que ya había; solo termina con error si pasan dos días sin renovarlos.
 - Usuarios solo con nombre, sin contraseña, por decisión del usuario: es un experimento.
 - Usuarios compartidos en Supabase, proyecto `quiniela-de-mentira` (plan gratuito, cuenta del usuario). Si cambia la dirección, actualizar `config.js` y la CSP de `index.html`. Para probar, usar nombres que empiecen por «ZZ» y borrarlos después.
 - La clave de `config.js` es la pública («publishable»); la secreta no se guarda en ningún sitio. Con la pública solo se pueden usar las tres funciones del SQL. No abrir la tabla.

@@ -41,11 +41,11 @@ class Sincronizador:
             self.cerrojo.release()
 
     def _leer(self, n, interpretar, intentos=INTENTOS):
-        """A ratos la web entrega la pagina sin datos: se repite, cada vez con mas pausa."""
+        """Repite si falla la red. Si llega sin datos no: su cache daria la misma copia 10 minutos."""
         for i in range(1, intentos + 1):
             try:
                 return interpretar(self.descargar(n))
-            except (fuente.FormatoInesperado, OSError):
+            except OSError:
                 if i == intentos:
                     raise
                 time.sleep(self.pausa * 10 * i)

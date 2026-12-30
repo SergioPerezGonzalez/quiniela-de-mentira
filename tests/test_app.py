@@ -163,14 +163,16 @@ class Servidor(Base):
         self.assertEqual(self.pedidas, [1, 4])
         self.assertEqual(json.loads(f.read_text(encoding="utf-8"))["jornadas"], antes)
 
-        # A veces la web entrega la pagina sin datos: se reintenta, y si la
-        # portada sigue vacia bastan las jornadas ya conocidas.
+        # Un corte de red se reintenta. Si la portada llega sin datos, bastan
+        # las jornadas ya conocidas.
         vacia = '<script id="eduardo-losilla-state">{}</script>'
         fallos = {1: 1}
 
         def a_ratos(n):
             fallos[n] = fallos.get(n, 0) - 1
-            return vacia if fallos[n] >= 0 else self._descargar(n)
+            if fallos[n] >= 0:
+                raise OSError("corte")
+            return self._descargar(n)
         self.assertEqual(publicar(Path(self.tmp.name) / "no-existe", f, a_ratos, 0), 3)
         self.pedidas.clear()
         publicar(f, f, lambda n: vacia if n == 1 else self._descargar(n), 0)
