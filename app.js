@@ -1,7 +1,7 @@
 // En GitHub Pages no hay servidor: local.js hace sus veces en el navegador.
 const WEB = location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).has('web');
 async function prepararWeb() {
-  const [{ crear }, { enNavegador, enNube }, { NUBE }] = await Promise.all([import('./local.js?v=e3434c0'), import('./almacenes.js?v=e3434c0'), import('./config.js?v=e3434c0')]);
+  const [{ crear }, { enNavegador, enNube }, { NUBE }] = await Promise.all([import('./local.js?v=695b6bc'), import('./almacenes.js?v=695b6bc'), import('./config.js?v=695b6bc')]);
   // En local, «?web» usa solo este navegador; «?web=nube» usa los usuarios reales.
   const nube = NUBE.url && (location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).get('web') === 'nube');
   return { compartido: Boolean(nube), llamar: crear(nube ? enNube(NUBE, localStorage) : enNavegador(localStorage), traerJornadas) };
@@ -174,6 +174,16 @@ function marcas(b, comb, pleno) {
   const una = (s, r) => h('span' + (r ? (s.includes(r) ? '.ok' : '.mal') : ''), {}, s);
   return h('div.comb', {}, b.signos.map((s, i) => una(s, comb?.[i])), b.pleno.map((s, i) => una(s, pleno?.[i])));
 }
+/** Partido a partido: todos los signos posibles, con los jugados resaltados. */
+function partidosJugados(b, j, resuelta) {
+  const signos = (orden, s, r) => h('div.comb.jugados', { role: 'img', 'aria-label': `Apostado: ${[...s].join(' y ')}` + (r ? (s.includes(r) ? ', acertado' : ', fallado') : '') },
+    [...orden].map(c => h('span' + (s.includes(c) ? (r ? (c === r ? '.ok' : '.mal') : '.elegido') : '.no'), {}, c)));
+  const fila = (nombre, marcador, orden, s, r) => h('tr', {}, h('td', {}, nombre), h('td', {}, marcador ?? '–', resuelta && h('small', {}, r)), h('td', {}, signos(orden, s, resuelta && r)));
+  const ult = j.partidos[14];
+  return h('table.partidos', {}, h('thead', {}, h('tr', {}, ['Partido', 'Resultado', 'Apuesta'].map(t => h('th', {}, t)))),
+    h('tbody', {}, j.partidos.slice(0, 14).map((p, i) => fila(`${i + 1}. ${p.local} – ${p.visitante}`, p.marcador, SIGNOS, b.signos[i], j.combinacion?.[i])),
+      [ult.local, ult.visitante].map((eq, i) => fila(`Pleno al 15: goles de ${eq}`, ult.marcador, GOLES, b.pleno[i], j.pleno?.[i]))));
+}
 function tarjeta(a, js) {
   const j = js.find(x => x.temporada === a.temporada && x.jornada === a.jornada);
   const ac = a.resultado?.aciertos, pendiente = a.premio == null;
@@ -181,7 +191,10 @@ function tarjeta(a, js) {
   return h('section.papel.pila', {}, h('div.fila.entre', {}, h('h3', {}, `Jornada ${a.jornada}`),
     h('strong' + (a.premio ? '.gana' : ''), {}, pendiente ? 'Pendiente' : a.premio ? `Premio: ${cent(a.premio)}` : 'Sin premio')),
     h('p.nota', {}, [j && fecha(j.fecha), `${num(a.columnas)} apuestas`, cent(a.coste), a.estrategia].filter(Boolean).join(' · ')),
-    a.boleto.tipo === 'multiple' && marcas(a.boleto, pendiente ? null : j?.combinacion, pendiente ? null : j?.pleno),
+    a.boleto.tipo === 'multiple' && (j
+      ? h('details.boleto', {}, h('summary', {}, marcas(a.boleto, pendiente ? null : j.combinacion, pendiente ? null : j.pleno), h('span.ver', {}, 'Ver partidos'), h('span.ver.ocultar', {}, 'Ocultar partidos')),
+        partidosJugados(a.boleto, j, !pendiente))
+      : marcas(a.boleto)),
     premiadas && h('p', {}, `Aciertos: ${premiadas}`), j?.descuadre && h('p.nota', {}, `En espera: ${j.descuadre}. No se paga hasta que los datos cuadren.`));
 }
 const balance = r => r.ganado - r.jugado + r.en_juego;

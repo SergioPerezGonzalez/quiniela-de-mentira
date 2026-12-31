@@ -5,7 +5,7 @@
 //   sesion() / recordar(quien)    { clave, nombre } de quien ha entrado, o null
 //   copia(clave)                  el usuario de ese nombre en este navegador, o null
 //   anterior()                    datos de este navegador de antes de haber usuarios, o null
-import { ErrorUsuario } from './motor.js?v=e3434c0';
+import { ErrorUsuario } from './motor.js?v=695b6bc';
 
 const CLAVE = 'quiniela-de-mentira';
 export const claveDe = nombre => nombre.toLocaleLowerCase('es');

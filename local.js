@@ -2,8 +2,8 @@
 // quiniela/servidor.py, mas usuarios por nombre (sin contraseña: es un juego).
 // Los usuarios se guardan en el almacen que reciba (almacenes.js); las jornadas
 // vienen de datos.json, que publica .github/workflows/publicar.yml.
-import * as m from './motor.js?v=e3434c0';
-import { claveDe } from './almacenes.js?v=e3434c0';
+import * as m from './motor.js?v=695b6bc';
+import { claveDe } from './almacenes.js?v=695b6bc';
 
 const SALDO_INICIAL = 10000;
 const INICIALES = [['Favoritos', 'valor', 0], ['Equilibrada', 'valor', 0.3], ['Contracorriente', 'valor', 0.6], ['Lo que juega la gente', 'masa', 0], ['Al azar', 'azar', 0]];
